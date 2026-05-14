@@ -21,21 +21,22 @@ class System:
     streak_n: int
     limit_price: Decimal
     streak_move_min_pct: Decimal
-    pre15_abs_move_min_pct: Decimal
+    pre15_abs_move_min_pct: Decimal  # net-move filter for 1H (0 = disabled)
+    pre50_range_min_pct: Decimal     # high-low range filter for 15M (0 = disabled)
 
 
 SYSTEMS: tuple[System, ...] = (
-    # 1H FREQUENT: N=3,4,5,6 — pre15 >= 2.0%
-    System(id="1H_N3", timeframe="1H", streak_n=3, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0")),
-    System(id="1H_N4", timeframe="1H", streak_n=4, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0")),
-    System(id="1H_N5", timeframe="1H", streak_n=5, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0")),
-    System(id="1H_N6", timeframe="1H", streak_n=6, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0")),
-    # 15M FREQUENT: N=4,5,6,7,8 — pre15 >= 1.0%
-    System(id="15M_N4", timeframe="15M", streak_n=4, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("1.0")),
-    System(id="15M_N5", timeframe="15M", streak_n=5, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("1.0")),
-    System(id="15M_N6", timeframe="15M", streak_n=6, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("1.0")),
-    System(id="15M_N7", timeframe="15M", streak_n=7, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("1.0")),
-    System(id="15M_N8", timeframe="15M", streak_n=8, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("1.0")),
+    # 1H FREQUENT: N=3,4,5,6 — streak_move>=0.75%, pre15_abs_move>=2.0%
+    System(id="1H_N3", timeframe="1H", streak_n=3, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0"), pre50_range_min_pct=Decimal("0")),
+    System(id="1H_N4", timeframe="1H", streak_n=4, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0"), pre50_range_min_pct=Decimal("0")),
+    System(id="1H_N5", timeframe="1H", streak_n=5, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0"), pre50_range_min_pct=Decimal("0")),
+    System(id="1H_N6", timeframe="1H", streak_n=6, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.75"), pre15_abs_move_min_pct=Decimal("2.0"), pre50_range_min_pct=Decimal("0")),
+    # 15M FREQUENT: N=4,5,6,7,8 — streak_move>=0.65%, pre50_range>=2.0%
+    System(id="15M_N4", timeframe="15M", streak_n=4, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.65"), pre15_abs_move_min_pct=Decimal("0"), pre50_range_min_pct=Decimal("2.0")),
+    System(id="15M_N5", timeframe="15M", streak_n=5, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.65"), pre15_abs_move_min_pct=Decimal("0"), pre50_range_min_pct=Decimal("2.0")),
+    System(id="15M_N6", timeframe="15M", streak_n=6, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.65"), pre15_abs_move_min_pct=Decimal("0"), pre50_range_min_pct=Decimal("2.0")),
+    System(id="15M_N7", timeframe="15M", streak_n=7, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.65"), pre15_abs_move_min_pct=Decimal("0"), pre50_range_min_pct=Decimal("2.0")),
+    System(id="15M_N8", timeframe="15M", streak_n=8, limit_price=Decimal("0.22"), streak_move_min_pct=Decimal("0.65"), pre15_abs_move_min_pct=Decimal("0"), pre50_range_min_pct=Decimal("2.0")),
 )
 
 
@@ -73,6 +74,8 @@ def match_signals(timeframe: Timeframe, streak: Streak, settings: Settings) -> l
         if streak.streak_move_pct < system.streak_move_min_pct:
             continue
         if streak.pre15_abs_move_pct < system.pre15_abs_move_min_pct:
+            continue
+        if streak.pre50_range_pct < system.pre50_range_min_pct:
             continue
         out.append(Signal(system=system, streak=streak, bet_direction=opposite(streak.direction)))
     return out

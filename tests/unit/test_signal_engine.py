@@ -8,14 +8,19 @@ from src.strategy.signal_engine import match_signals
 from src.strategy.streak_detector import Candle, Streak
 
 
+def _candle() -> Candle:
+    return Candle(0, Decimal("100"), Decimal("101"), Decimal("99"), Decimal("101"))
+
+
 def _streak(
     n: int,
     direction: Literal["UP", "DOWN"] = "UP",
     streak_move_pct: str = "1.0",
     pre15_abs_move_pct: str = "3.0",
+    pre50_range_pct: str = "3.0",
 ) -> Streak:
     """Build a Streak that passes all quality filters by default."""
-    candle = Candle(0, Decimal("100"), Decimal("101"))
+    candle = _candle()
     return Streak(
         n=n,
         direction=direction,
@@ -23,11 +28,11 @@ def _streak(
         first_candle=candle,
         streak_move_pct=Decimal(streak_move_pct),
         pre15_abs_move_pct=Decimal(pre15_abs_move_pct),
+        pre50_range_pct=Decimal(pre50_range_pct),
     )
 
 
 def _settings(**overrides) -> Settings:
-    # Disable all systems by default so tests opt in explicitly.
     base = dict(
         system_1h_n3_enabled=False,
         system_1h_n4_enabled=False,
@@ -122,44 +127,66 @@ def test_1h_n6_fires():
     assert out[0].bet_direction == "DOWN"
 
 
-# ── quality filters ──────────────────────────────────────────────────────────
+# ── 15M quality filters (streak_move + pre50_range) ─────────────────────────
 
-def test_streak_move_filter_blocks_signal():
+def test_15m_streak_move_filter_blocks_signal():
     s = _settings(system_15m_n6_enabled=True)
-    # streak_move_pct=0.5 < 0.75 threshold
+    # streak_move_pct=0.5 < 0.65 threshold
     out = match_signals("15M", _streak(6, streak_move_pct="0.5"), s)
     assert out == []
 
 
-def test_streak_move_filter_at_threshold_passes():
+def test_15m_streak_move_at_threshold_passes():
     s = _settings(system_15m_n6_enabled=True)
-    out = match_signals("15M", _streak(6, streak_move_pct="0.75"), s)
+    out = match_signals("15M", _streak(6, streak_move_pct="0.65"), s)
     assert len(out) == 1
 
 
-def test_pre15_filter_blocks_15m_signal():
+def test_15m_pre50_range_filter_blocks_signal():
     s = _settings(system_15m_n6_enabled=True)
-    # pre15_abs_move_pct=0.5 < 1.0 threshold for 15M
-    out = match_signals("15M", _streak(6, pre15_abs_move_pct="0.5"), s)
+    # pre50_range=1.5 < 2.0 threshold
+    out = match_signals("15M", _streak(6, pre50_range_pct="1.5"), s)
     assert out == []
 
 
-def test_pre15_filter_blocks_1h_signal():
+def test_15m_pre50_range_at_threshold_passes():
+    s = _settings(system_15m_n6_enabled=True)
+    out = match_signals("15M", _streak(6, pre50_range_pct="2.0"), s)
+    assert len(out) == 1
+
+
+def test_15m_pre15_filter_not_applied():
+    # 15M systems don't use pre15_abs_move — low value should still pass
+    s = _settings(system_15m_n6_enabled=True)
+    out = match_signals("15M", _streak(6, pre15_abs_move_pct="0.0"), s)
+    assert len(out) == 1
+
+
+# ── 1H quality filters (streak_move + pre15_abs_move) ───────────────────────
+
+def test_1h_streak_move_filter_blocks_signal():
     s = _settings(system_1h_n4_enabled=True)
-    # pre15_abs_move_pct=1.5 < 2.0 threshold for 1H
+    out = match_signals("1H", _streak(4, streak_move_pct="0.5"), s)
+    assert out == []
+
+
+def test_1h_pre15_filter_blocks_signal():
+    s = _settings(system_1h_n4_enabled=True)
+    # pre15_abs_move=1.5 < 2.0 threshold
     out = match_signals("1H", _streak(4, pre15_abs_move_pct="1.5"), s)
     assert out == []
 
 
-def test_pre15_filter_at_1h_threshold_passes():
+def test_1h_pre15_filter_at_threshold_passes():
     s = _settings(system_1h_n4_enabled=True)
     out = match_signals("1H", _streak(4, pre15_abs_move_pct="2.0"), s)
     assert len(out) == 1
 
 
-def test_pre15_filter_at_15m_threshold_passes():
-    s = _settings(system_15m_n6_enabled=True)
-    out = match_signals("15M", _streak(6, pre15_abs_move_pct="1.0"), s)
+def test_1h_pre50_range_not_applied():
+    # 1H systems don't use pre50_range — low value should still pass
+    s = _settings(system_1h_n4_enabled=True)
+    out = match_signals("1H", _streak(4, pre50_range_pct="0.0"), s)
     assert len(out) == 1
 
 
@@ -167,8 +194,7 @@ def test_pre15_filter_at_15m_threshold_passes():
 
 def test_disabled_system_does_not_fire():
     s = _settings(system_15m_n7_enabled=False)
-    out = match_signals("15M", _streak(7), s)
-    assert out == []
+    assert match_signals("15M", _streak(7), s) == []
 
 
 # ── timeframe isolation ──────────────────────────────────────────────────────

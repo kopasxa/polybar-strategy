@@ -11,6 +11,8 @@ Direction = Literal["UP", "DOWN"]
 class Candle:
     open_time_ms: int
     open: Decimal
+    high: Decimal
+    low: Decimal
     close: Decimal
 
     @property
@@ -25,7 +27,8 @@ class Streak:
     last_candle: Candle
     first_candle: Candle
     streak_move_pct: Decimal      # abs(close_last - open_first) / open_first * 100
-    pre15_abs_move_pct: Decimal   # abs move over 15 bars before streak start
+    pre15_abs_move_pct: Decimal   # net move over 15 bars before streak (for 1H filter)
+    pre50_range_pct: Decimal      # (max_high - min_low) / min_low * 100 over 50 bars before streak (for 15M filter)
 
 
 def candle_direction(open_price: Decimal | float | str, close_price: Decimal | float | str) -> Direction:
@@ -37,8 +40,9 @@ def candle_direction(open_price: Decimal | float | str, close_price: Decimal | f
 def detect_streak(candles: list[Candle]) -> Streak | None:
     """Count consecutive same-direction candles from the end of the list.
 
-    Candles must be ordered oldest -> newest. Requires >= 16 candles to compute
-    pre15_abs_move_pct; returns Decimal("0") for pre15 when insufficient history.
+    Candles must be ordered oldest -> newest.
+    pre15_abs_move_pct requires >= 16 candles; pre50_range_pct requires >= 51 candles.
+    Returns Decimal("0") for each metric when insufficient history.
     Returns None for empty list.
     """
     if not candles:
@@ -59,7 +63,7 @@ def detect_streak(candles: list[Candle]) -> Streak | None:
         abs(last.close - first_streak_candle.open) / first_streak_candle.open * Decimal("100")
     )
 
-    # 15 bars immediately before the streak start
+    # pre15: net move over 15 bars before streak (used by 1H filter)
     pre15_end_idx = first_streak_idx - 1
     pre15_start_idx = pre15_end_idx - 14
     if pre15_start_idx >= 0:
@@ -69,6 +73,17 @@ def detect_streak(candles: list[Candle]) -> Streak | None:
     else:
         pre15_abs_move_pct = Decimal("0")
 
+    # pre50: high-low range over 50 bars before streak (used by 15M filter)
+    pre50_end_idx = first_streak_idx - 1
+    pre50_start_idx = pre50_end_idx - 49
+    if pre50_start_idx >= 0:
+        window = candles[pre50_start_idx:pre50_end_idx + 1]
+        max_high = max(c.high for c in window)
+        min_low = min(c.low for c in window)
+        pre50_range_pct = (max_high - min_low) / min_low * Decimal("100")
+    else:
+        pre50_range_pct = Decimal("0")
+
     return Streak(
         n=n,
         direction=direction,
@@ -76,6 +91,7 @@ def detect_streak(candles: list[Candle]) -> Streak | None:
         first_candle=first_streak_candle,
         streak_move_pct=streak_move_pct,
         pre15_abs_move_pct=pre15_abs_move_pct,
+        pre50_range_pct=pre50_range_pct,
     )
 
 

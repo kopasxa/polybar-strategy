@@ -59,6 +59,8 @@ class BinanceClient:
             Candle(
                 open_time_ms=int(row[0]),
                 open=Decimal(str(row[1])),
+                high=Decimal(str(row[2])),
+                low=Decimal(str(row[3])),
                 close=Decimal(str(row[4])),
             )
             for row in rows

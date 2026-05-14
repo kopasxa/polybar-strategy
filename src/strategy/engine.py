@@ -60,8 +60,9 @@ class TradingEngine:
 
         try:
             await self.binance.sync_time()
-            # Need 30 candles: up to 8-streak + 15 pre-context + buffer
-            candles = await self.binance.get_klines(INTERVAL_MAP[timeframe], limit=30)
+            # 15M: 50 pre-context + 8 streak + buffer = 65; 1H: 15 pre-context + 6 streak + buffer = 30
+            limit = 65 if timeframe == "15M" else 30
+            candles = await self.binance.get_klines(INTERVAL_MAP[timeframe], limit=limit)
         except Exception as e:
             log.error("engine.binance_failed", tf=timeframe, error=str(e))
             await self._log_error("binance.fetch_failed", {"tf": timeframe, "error": str(e)})
